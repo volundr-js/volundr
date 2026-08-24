@@ -92,10 +92,18 @@ export class InteractionOptions {
         return String(opt.value);
     }
 
-    /** Get the subcommand name, if any. */
+    /** Get the subcommand name, if any (including inside a subcommand group). */
     getSubcommand(): string | null {
         const sub = this.options.find((o) => o.type === OptionType.SubCommand);
-        return sub?.name ?? null;
+        if (sub) return sub.name ?? null;
+        // Nested: /group subcommand lives under a type=2 SubCommandGroup option
+        for (const opt of this.options) {
+            if (opt.type === OptionType.SubCommandGroup && opt.options) {
+                const nested = opt.options.find((o) => o.type === OptionType.SubCommand);
+                if (nested) return nested.name ?? null;
+            }
+        }
+        return null;
     }
 
     /** Get the subcommand group name, if any. */
