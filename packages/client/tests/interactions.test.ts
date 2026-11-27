@@ -237,3 +237,79 @@ describe("ContextMenuInteraction", () => {
         assert.equal(interaction.targetId, null);
     });
 });
+
+describe("ChatInputInteraction subcommand groups", () => {
+    it("should resolve subcommand group, nested subcommand, and 2-level options", () => {
+        const interaction = interactionFrom(mockClient, makeInteraction(
+            InteractionType.ApplicationCommand,
+            {
+                type: 1,
+                name: "config",
+                id: "cmd_cfg",
+                options: [
+                    {
+                        type: 2,
+                        name: "sources",
+                        options: [
+                            {
+                                type: 1,
+                                name: "add",
+                                options: [
+                                    { type: 3, name: "url", value: "https://example.com/feed" },
+                                    { type: 4, name: "port", value: 8443 },
+                                    { type: 5, name: "enabled", value: true },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        )) as ChatInputInteraction;
+
+        assert.equal(interaction.commandName, "config");
+        assert.equal(interaction.options.getSubcommandGroup(), "sources");
+        assert.equal(interaction.options.getSubcommand(), "add");
+        assert.equal(interaction.options.getString("url"), "https://example.com/feed");
+        assert.equal(interaction.options.getInteger("port"), 8443);
+        assert.equal(interaction.options.getBoolean("enabled"), true);
+        assert.equal(interaction.options.getString("missing"), null);
+    });
+
+    it("should return null when subcommand group is absent and resolve direct subcommand", () => {
+        const interaction = interactionFrom(mockClient, makeInteraction(
+            InteractionType.ApplicationCommand,
+            {
+                type: 1,
+                name: "manage",
+                id: "cmd_mgr",
+                options: [
+                    {
+                        type: 1,
+                        name: "status",
+                        options: [{ type: 3, name: "scope", value: "global" }],
+                    },
+                ],
+            },
+        )) as ChatInputInteraction;
+
+        assert.equal(interaction.options.getSubcommandGroup(), null);
+        assert.equal(interaction.options.getSubcommand(), "status");
+        assert.equal(interaction.options.getString("scope"), "global");
+    });
+
+    it("should return null for subcommand when command has only top-level options", () => {
+        const interaction = interactionFrom(mockClient, makeInteraction(
+            InteractionType.ApplicationCommand,
+            {
+                type: 1,
+                name: "ping",
+                id: "cmd_ping",
+                options: [{ type: 3, name: "target", value: "gateway" }],
+            },
+        )) as ChatInputInteraction;
+
+        assert.equal(interaction.options.getSubcommandGroup(), null);
+        assert.equal(interaction.options.getSubcommand(), null);
+        assert.equal(interaction.options.getString("target"), "gateway");
+    });
+});
